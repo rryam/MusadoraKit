@@ -51,6 +51,11 @@ public struct MusicCatalogRatingRequest {
     self.type = type
     self.ids = [id]
   }
+
+  /// Fetches the user's ratings for the requested catalog items.
+  public func response() async throws -> RatingsResponse {
+    try await perform()
+  }
 }
 
 extension MusicCatalogRatingRequest: MusicRequest {
