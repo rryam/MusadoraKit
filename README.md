@@ -24,7 +24,7 @@ To add MusadoraKit to your project, simply include it in your `Package.swift` fi
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/rryam/MusadoraKit.git", .upToNextMajor(from: "10.3.0"))
+    .package(url: "https://github.com/rryam/MusadoraKit.git", .upToNextMajor(from: "10.3.1"))
 ]
 ```
 
