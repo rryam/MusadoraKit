@@ -126,9 +126,8 @@ struct LibraryPlaylistFolderDecodingTests {
     #expect(error == .notFound(for: "root playlists folder"))
   }
 
-  @Test
-  func decodesFolderChildren() throws {
-    let json = Data(
+  private static let firstChildrenPage =
+    Data(
       """
       {
         "data": [
@@ -160,15 +159,31 @@ struct LibraryPlaylistFolderDecodingTests {
             }
           }
         ],
-        "meta": { "total": 2 }
+        "next": "/v1/me/library/playlist-folders/p.playlistsroot/children?offset=2"
       }
       """.utf8
     )
 
-    let children = try MLibrary.decodePlaylistFolderChildren(from: json)
+  @Test(arguments: [nil, 2, 3, 150] as [Int?])
+  func fetchesFolderChildrenAcrossPages(limit: Int?) async throws {
+    let endpoint = "https://api.music.apple.com/v1/me/library/playlist-folders/p.playlistsroot/children"
+    let firstPage = limit.map { "\(endpoint)?limit=\(min($0, 100))" } ?? endpoint
+    let children = try await MLibrary.playlistFolderChildren(forFolderID: "p.playlistsroot", limit: limit) { url in
+      switch url.absoluteString {
+      case firstPage:
+        return Self.firstChildrenPage
+      case "\(endpoint)?offset=2":
+        #expect(limit != 2)
+        return Data(#"{"data":[{"id":"p.more","type":"library-playlist-folders"},{"id":"p.last","type":"library-playlist-folders"}]}"#.utf8)
+      default:
+        Issue.record("Unexpected folder children request: \(url)")
+        throw URLError(.badURL)
+      }
+    }
 
     #expect(children.playlists.count == 1)
-    #expect(children.folders.count == 1)
+    let folderIDs = ["p.8B1uu3JS0ap2xq", "p.more", "p.last"]
+    #expect(children.folders.map(\.id) == Array(folderIDs.prefix((limit ?? 4) - 1)))
 
     let playlist = try #require(children.playlists.first)
     #expect(playlist.id == "p.RB1AA8bCv74Zkl")

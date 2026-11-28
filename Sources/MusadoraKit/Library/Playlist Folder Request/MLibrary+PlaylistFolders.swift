@@ -108,16 +108,16 @@ public extension MLibrary {
   ///
   /// - Parameters:
   ///   - id: The unique identifier of the library playlist folder.
-  ///   - limit: The number of children to return. The Apple Music API defaults to 25,
-  ///     with a maximum of 100.
+  ///   - limit: The maximum number of children to return. Pass `nil` to fetch every page.
   /// - Returns: The `LibraryPlaylistFolderChildren` containing the folder's playlists and subfolders.
   /// - Throws: An error if the request fails or the response can't be decoded.
   ///
   /// - Note: This method requires a music user token.
   static func playlistFolderChildren(forFolderID id: MusicItemID, limit: Int? = nil) async throws -> LibraryPlaylistFolderChildren {
-    let url = try playlistFolderChildrenURL(forFolderID: id, limit: limit)
-    let data = try await playlistFolderData(for: url)
-    return try decodePlaylistFolderChildren(from: data)
+    let userToken = MusadoraKit.userToken
+    return try await playlistFolderChildren(forFolderID: id, limit: limit) { url in
+      try await playlistFolderData(for: url, userToken: userToken)
+    }
   }
 
   /// Fetch the parent folder of a playlist folder in the user's library.
@@ -224,13 +224,41 @@ extension MLibrary {
     try playlistFolderDecoder.decode(LibraryPlaylistFoldersResponse.self, from: data).data
   }
 
-  internal static func decodePlaylistFolderChildren(from data: Data) throws -> LibraryPlaylistFolderChildren {
-    let response = try playlistFolderDecoder.decode(LibraryPlaylistFolderChildrenResponse.self, from: data)
+  internal static func playlistFolderChildren(
+    forFolderID id: MusicItemID,
+    limit: Int? = nil,
+    fetch: (URL) async throws -> Data
+  ) async throws -> LibraryPlaylistFolderChildren {
+    let pageLimit = limit.map { min($0, 100) }
+    var url = try playlistFolderChildrenURL(forFolderID: id, limit: pageLimit)
+    let decoder = playlistFolderDecoder
+    let maxCount = max(0, limit ?? Int.max)
+    var children: [LibraryPlaylistFolderChildItem] = []
+    var visited: Set<URL> = []
 
+    while visited.insert(url).inserted {
+      let data = try await fetch(url)
+      let response = try decoder.decode(LibraryPlaylistFolderChildrenResponse.self, from: data)
+      children.append(contentsOf: response.data.prefix(maxCount - children.count))
+
+      guard children.count < maxCount, let next = response.next else {
+        return groupPlaylistFolderChildren(children)
+      }
+
+      guard next.hasPrefix("/v1/"), let nextURL = URL(string: next, relativeTo: url)?.absoluteURL else {
+        throw URLError(.badServerResponse)
+      }
+      url = nextURL
+    }
+
+    throw URLError(.badServerResponse)
+  }
+
+  private static func groupPlaylistFolderChildren(_ children: [LibraryPlaylistFolderChildItem]) -> LibraryPlaylistFolderChildren {
     var folders: LibraryPlaylistFolders = []
     var playlists: [LibraryPlaylist] = []
 
-    for child in response.data {
+    for child in children {
       switch child {
       case let .folder(folder):
         folders.append(folder)
@@ -248,8 +276,8 @@ extension MLibrary {
     return decoder
   }
 
-  private static func playlistFolderData(for url: URL) async throws -> Data {
-    if let userToken = MusadoraKit.userToken {
+  private static func playlistFolderData(for url: URL, userToken: String? = MusadoraKit.userToken) async throws -> Data {
+    if let userToken {
       let request = MusicUserRequest(urlRequest: .init(url: url), userToken: userToken)
       return try await request.response()
     } else {
@@ -387,6 +415,7 @@ private struct LibraryPlaylistFoldersResponse: Decodable {
 private struct LibraryPlaylistFolderChildrenResponse: Decodable {
   /// The children returned by Apple Music.
   let data: [LibraryPlaylistFolderChildItem]
+  let next: String?
 }
 
 /// A child of a library playlist folder, which is either a playlist or a subfolder.
