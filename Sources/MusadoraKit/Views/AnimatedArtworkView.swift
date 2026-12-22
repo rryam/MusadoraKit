@@ -1,3 +1,4 @@
+#if !os(watchOS)
 import MusicKit
 import os.log
 import SwiftUI
@@ -8,8 +9,8 @@ import SwiftUI
 /// animated background. It extracts dominant colors from the artwork and uses them
 /// to generate a mesh gradient that animates over time.
 ///
-/// - Important: This view is available on iOS 18, macOS 15, watchOS 11, tvOS 18, and visionOS 2 or later.
-@available(iOS 18.0, macOS 15.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+/// - Important: This view is available on iOS 18, macOS 15, tvOS 18, and visionOS 2 or later. watchOS has no music player queue.
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, visionOS 2.0, *)
 public struct AnimatedArtworkView: View {
   private static let colorCount = 16
   private static let fallbackColors: [Color] = [
@@ -208,3 +209,4 @@ public struct AnimatedArtworkView: View {
     return animatedPositions
   }
 }
+#endif
