@@ -103,9 +103,13 @@ extension UserMusicItem: Encodable {
   public func encode(to _: Encoder) throws {}
 }
 
-extension UserMusicItem: PlayableMusicItem {
+#if !os(watchOS)
+extension UserMusicItem: PlayableMusicItem {}
+#endif
+
+public extension UserMusicItem {
   /// The parameters to use when playing the music item.
-  public var playParameters: PlayParameters? {
+  var playParameters: PlayParameters? {
     switch self {
     case .album(let album):
       return album.playParameters
