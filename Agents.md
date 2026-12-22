@@ -81,7 +81,7 @@ xcodebuild test -scheme MusadoraKit -destination 'platform=iOS Simulator,name=iP
 
 ### Multi-platform builds
 ```bash
-# Build for all platforms (from codemagic.yaml)
+# Build for all platforms
 xcodebuild build -scheme MusadoraKit -destination 'platform=iOS Simulator,name=iPhone 17'
 xcodebuild build -scheme MusadoraKit -destination 'platform=macOS'
 xcodebuild build -scheme MusadoraKit -destination 'platform=watchOS Simulator,name=Apple Watch Ultra 2 (49mm)'
